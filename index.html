@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>에젠다르 성지키기 · Phaser 3 Edition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Noto+Sans+KR:wght@400;600;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #020617;
+      --panel: linear-gradient(165deg, rgba(15, 23, 42, 0.94) 0%, rgba(6, 10, 22, 0.96) 100%);
+      --border: rgba(245, 196, 81, 0.45);
+      --border-soft: rgba(148, 163, 184, 0.25);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --gold: #fbbf24;
+      --danger: #ef4444;
+      --heal: #4ade80;
+    }
+    * { box-sizing: border-box; user-select: none; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at 50% 35%, #111827 0%, #020617 75%);
+      color: var(--text);
+      font-family: "Noto Sans KR", -apple-system, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+    .game-shell {
+      position: relative;
+      width: min(1140px, 100vw);
+      aspect-ratio: 16 / 9;
+      background: #020617;
+      border: 2px solid rgba(251, 191, 36, 0.5);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255,255,255,0.06) inset, inset 0 0 40px rgba(251, 191, 36, 0.08);
+      transition: width 0.2s ease, height 0.2s ease;
+    }
+    .game-shell.wide-mode {
+      width: 100vw;
+      height: 100vh;
+      aspect-ratio: auto;
+      border: none;
+      border-radius: 0;
+    }
+    #phaserMount { width: 100%; height: 100%; }
+    .hud-top {
+      position: absolute;
+      top: 10px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; gap: 10px; z-index: 20;
+    }
+    .hud-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      backdrop-filter: blur(12px);
+      pointer-events: auto;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.1), inset 0 0 16px rgba(251,191,36,0.05);
+    }
+    .gate-bar-wrap { width: 288px; }
+    .bar-label { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; margin-bottom: 3px; white-space: nowrap; gap: 6px; text-shadow: 0 1px 2px #020617; }
+    .bar-track {
+      width: 100%; height: 8px; background: rgba(2, 6, 23, 0.85);
+      border: 1px solid rgba(255,255,255,0.09); border-radius: 999px; overflow: hidden;
+      box-shadow: inset 0 1px 3px rgba(0,0,0,0.75);
+    }
+    .bar-fill {
+      height: 100%; transition: width 0.14s ease-out;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.35);
+    }
+    .wave-box {
+      text-align: center; min-width: 260px;
+      border-color: rgba(251, 191, 36, 0.55);
+      background: linear-gradient(180deg, rgba(20, 29, 51, 0.94) 0%, rgba(8, 13, 27, 0.96) 100%);
+    }
+    .wave-title {
+      font-family: "Cinzel", "Noto Sans KR", serif; font-size: 13px; font-weight: 900;
+      color: #fde68a; letter-spacing: 0.4px; text-shadow: 0 2px 8px rgba(251, 191, 36, 0.35);
+    }
+    .wave-sub { font-size: 11px; color: #cbd5e1; margin-top: 3px; font-weight: 600; }
+    .gold-box { font-size: 13px; font-weight: 800; color: var(--gold); display: flex; align-items: center; gap: 6px; }
+    .mute-btn {
+      background: linear-gradient(180deg, rgba(30, 41, 59, 0.9) 0%, rgba(15, 23, 42, 0.95) 100%);
+      border: 1px solid rgba(148, 163, 184, 0.32);
+      color: var(--text); border-radius: 7px; padding: 4px 8px; font-size: 11px; font-weight: 700;
+      cursor: pointer; transition: all 0.14s ease;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08);
+    }
+    .mute-btn:hover { border-color: var(--gold); color: #fde68a; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(251,191,36,0.22); }
+    .mute-btn:active { transform: translateY(0); }
+    #minimapCanvas {
+      position: absolute; top: 120px; left: 12px;
+      border: 2px solid rgba(251, 191, 36, 0.55); border-radius: 8px;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.78), 0 0 0 1px rgba(2,6,23,0.9), inset 0 0 12px rgba(56,189,248,0.18);
+      z-index: 20; pointer-events: auto; cursor: crosshair; background: rgba(2, 6, 23, 0.92);
+    }
+    .boss-bar {
+      position: absolute; top: 66px; left: 50%; transform: translateX(-50%);
+      width: 400px;
+      background: linear-gradient(180deg, rgba(35, 10, 18, 0.94) 0%, rgba(12, 6, 14, 0.96) 100%);
+      border: 1.5px solid rgba(248, 113, 113, 0.72);
+      border-radius: 10px; padding: 7px 14px; text-align: center; z-index: 20; pointer-events: none;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.75), 0 0 24px rgba(239,68,68,0.25), inset 0 1px 0 rgba(255,255,255,0.12);
+    }
+    .boss-bar-title { font-size: 12.5px; font-weight: 900; color: #fef08a; margin-bottom: 5px; letter-spacing: 0.3px; text-shadow: 0 2px 6px rgba(0,0,0,0.9); }
+    .story-toast {
+      position: absolute; top: 116px; left: 50%; transform: translateX(-50%);
+      background: linear-gradient(90deg, rgba(2,6,23,0.4) 0%, rgba(15, 23, 42, 0.96) 15%, rgba(15, 23, 42, 0.96) 85%, rgba(2,6,23,0.4) 100%);
+      border-top: 1px solid rgba(251, 191, 36, 0.65);
+      border-bottom: 1px solid rgba(251, 191, 36, 0.65);
+      color: #fef3c7; padding: 8px 28px; border-radius: 4px; font-size: 13px; font-weight: 700;
+      pointer-events: none; opacity: 0; transition: opacity 0.25s ease; white-space: nowrap; z-index: 25;
+      box-shadow: 0 8px 26px rgba(0,0,0,0.7); text-shadow: 0 1px 3px #020617;
+    }
+    .story-toast.visible { opacity: 1; }
+    .hud-bottom {
+      position: absolute; bottom: 10px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: flex-end; gap: 10px;
+      pointer-events: none; z-index: 20;
+    }
+    .hero-stats { width: 294px; display: flex; align-items: center; gap: 10px; }
+    .hero-hud-portrait {
+      width: 58px; height: 68px; border-radius: 10px; object-fit: cover; object-position: top center;
+      border: 2px solid rgba(251, 191, 36, 0.65); flex-shrink: 0; background: #020617;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.7), inset 0 0 10px rgba(251,191,36,0.2);
+    }
+    .skill-row, .summon-row { display: flex; gap: 7px; }
+    .action-btn {
+      position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      min-width: 78px; height: 68px; padding: 6px 8px;
+      background: linear-gradient(180deg, rgba(22, 32, 56, 0.94) 0%, rgba(8, 13, 26, 0.98) 100%);
+      border: 1.5px solid rgba(251, 191, 36, 0.45);
+      border-radius: 11px; color: var(--text); cursor: pointer; pointer-events: auto; overflow: hidden;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.14);
+      transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+    .action-btn:hover { border-color: #38bdf8; transform: translateY(-3px); box-shadow: 0 10px 24px rgba(56, 189, 248, 0.25), inset 0 1px 0 rgba(255,255,255,0.22); }
+    .action-btn.on-cd { filter: grayscale(0.75); border-color: rgba(148, 163, 184, 0.28); }
+    .action-btn.no-mana { border-color: rgba(59, 130, 246, 0.55); opacity: 0.72; }
+    .action-btn.aiming { border-color: #fde047; box-shadow: 0 0 18px rgba(250, 204, 21, 0.75); }
+    .action-btn .key {
+      font-size: 10px; color: #fde68a; font-weight: 800; z-index: 1;
+      background: rgba(2, 6, 23, 0.7); border: 1px solid rgba(251,191,36,0.35);
+      padding: 1px 6px; border-radius: 4px; margin-bottom: 2px;
+    }
+    .action-btn .name { font-size: 11.5px; font-weight: 800; margin: 2px 0; z-index: 1; text-shadow: 0 1px 2px #020617; }
+    .action-btn .cost { font-size: 10px; color: #93c5fd; z-index: 1; font-weight: 700; }
+    .cd-mask {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 900; color: #f8fafc; text-shadow: 0 2px 6px #020617;
+      pointer-events: none; z-index: 2; opacity: 0; transition: opacity 0.08s linear;
+    }
+    .cd-mask.active { opacity: 1; }
+    @keyframes ultBlink {
+      0%, 100% { box-shadow: 0 0 14px rgba(250, 204, 21, 0.9), inset 0 0 10px rgba(250, 204, 21, 0.35); border-color: #fde047; filter: brightness(1.12); }
+      50% { box-shadow: 0 0 4px rgba(250, 204, 21, 0.25); border-color: rgba(250, 204, 21, 0.35); filter: brightness(0.88); }
+    }
+    @keyframes pillBlink {
+      0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 14px rgba(248, 113, 113, 0.8); }
+      50% { opacity: 0.55; transform: scale(0.98); box-shadow: 0 0 4px rgba(248, 113, 113, 0.25); }
+    }
+    .action-btn.ult-btn { border-color: rgba(250, 204, 21, 0.45); }
+    .action-btn.ult-ready {
+      border-color: #fde047;
+      box-shadow: 0 0 14px rgba(250, 204, 21, 0.52), inset 0 1px 0 rgba(253, 224, 71, 0.45);
+    }
+    .action-btn.ult-active {
+      border-color: #fde047;
+      background: linear-gradient(180deg, rgba(120, 53, 15, 0.85), rgba(15, 23, 42, 0.95));
+      animation: ultBlink 0.9s infinite ease-in-out;
+    }
+    .action-btn.ult-soon {
+      animation: ultBlink 0.65s infinite ease-in-out;
+    }
+    .ult-status-bar {
+      position: absolute; bottom: 96px; left: 12px;
+      display: flex; gap: 6px; align-items: center; justify-content: flex-start; flex-wrap: wrap;
+      z-index: 19; pointer-events: none; max-width: 265px;
+    }
+    .ult-pill {
+      min-width: 170px; padding: 6px 11px; border-radius: 10px;
+      background: rgba(6, 12, 28, 0.92); border: 1px solid rgba(250, 204, 21, 0.6);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.72), 0 0 12px rgba(250, 204, 21, 0.2);
+      backdrop-filter: blur(8px); color: #f8fafc; font-size: 11px; font-weight: 800;
+    }
+    .ult-pill.cd-pill {
+      border-color: rgba(148, 163, 184, 0.45);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.65);
+    }
+    .ult-pill.expiring {
+      border-color: #f87171;
+      animation: pillBlink 0.55s infinite ease-in-out;
+    }
+    .ult-pill-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; }
+    .ult-pill-track { width: 100%; height: 5px; background: rgba(255, 255, 255, 0.12); border-radius: 999px; overflow: hidden; }
+    .ult-pill-fill { height: 100%; border-radius: 999px; transition: width 0.08s linear; }
+    @keyframes venusCountSlam {
+      0% { transform: translateY(-50%) scale(2.1); filter: brightness(1.8) drop-shadow(0 0 26px #fde047); opacity: 0.7; }
+      55% { transform: translateY(-50%) scale(0.92); filter: brightness(1.2) drop-shadow(0 0 18px #f59e0b); opacity: 1; }
+      100% { transform: translateY(-50%) scale(1.0); filter: brightness(1.0) drop-shadow(0 0 14px rgba(250,204,21,0.75)); opacity: 1; }
+    }
+    .venus-kill-counter {
+      position: absolute; right: 28px; top: 52%; transform: translateY(-50%);
+      font-family: 'Cinzel', 'Noto Sans KR', serif; font-size: 68px; font-weight: 900;
+      color: #fde047; line-height: 1; pointer-events: none; z-index: 25;
+      text-shadow: 0 0 22px rgba(250, 204, 21, 0.85), 0 4px 12px #020617, -2px -2px 0 #020617, 2px -2px 0 #020617, -2px 2px 0 #020617, 2px 2px 0 #020617;
+    }
+    .venus-kill-counter.pop { animation: venusCountSlam 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+    .skill-tooltip {
+      display: none; position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%);
+      min-width: 205px; max-width: 255px; padding: 9px 11px; text-align: left; white-space: normal;
+      background: rgba(4, 9, 24, 0.97); border: 1px solid rgba(251, 191, 36, 0.7); border-radius: 9px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.85); pointer-events: none; z-index: 60; line-height: 1.45;
+    }
+    .action-btn:hover .skill-tooltip { display: block; }
+    .st-title { font-size: 12px; font-weight: 800; color: #fde047; margin-bottom: 3px; display: flex; justify-content: space-between; gap: 6px; }
+    .st-tag { font-size: 10px; background: rgba(56, 189, 248, 0.18); color: #7dd3fc; padding: 1px 6px; border-radius: 999px; font-weight: 700; }
+    .st-desc { font-size: 11px; color: #e2e8f0; margin-bottom: 4px; }
+    .st-meta { font-size: 10px; color: #94a3b8; }
+    .scoreboard-card {
+      position: absolute; top: 64px; right: 12px; width: 248px;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 11px; padding: 10px 12px; z-index: 20; pointer-events: auto;
+      box-shadow: 0 14px 34px rgba(0,0,0,0.72), inset 0 1px 0 rgba(255,255,255,0.08);
+      backdrop-filter: blur(12px); font-size: 11px;
+    }
+    .sb-row { margin-bottom: 5px; }
+    .sb-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; }
+    .sb-bar { width: 100%; height: 5px; background: rgba(255,255,255,0.08); border-radius: 999px; overflow: hidden; }
+    .sb-fill { height: 100%; border-radius: 999px; }
+    .overlay {
+      position: absolute; inset: 0;
+      background: radial-gradient(circle at 50% 25%, rgba(30, 41, 59, 0.85) 0%, rgba(2, 6, 23, 0.96) 75%);
+      backdrop-filter: blur(10px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 12px 18px; text-align: center; z-index: 50;
+    }
+    .overlay.hidden, .hidden { display: none !important; }
+    .overlay h1 {
+      font-family: "Cinzel", "Noto Sans KR", serif; margin: 0 0 4px; font-size: 28px; color: #fde68a;
+      letter-spacing: 1px; text-shadow: 0 4px 20px rgba(251, 191, 36, 0.45);
+    }
+    .overlay p { margin: 0 0 10px; font-size: 12.5px; color: #cbd5e1; }
+    .diff-row { display: flex; gap: 7px; margin-bottom: 8px; flex-wrap: wrap; justify-content: center; }
+    .diff-btn {
+      background: linear-gradient(180deg, rgba(22, 32, 56, 0.92) 0%, rgba(10, 15, 30, 0.95) 100%);
+      border: 1px solid var(--border-soft); color: #cbd5e1;
+      border-radius: 999px; padding: 6px 14px; font-size: 12px; font-weight: 700; cursor: pointer;
+      transition: all 0.14s ease; box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+    }
+    .diff-btn:hover { border-color: rgba(251,191,36,0.65); color: #f8fafc; transform: translateY(-1px); }
+    .diff-btn.active { border-color: var(--gold); color: #fde68a; background: rgba(251, 191, 36, 0.16); box-shadow: 0 0 16px rgba(251,191,36,0.22); }
+    .hero-select-grid {
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; width: min(1020px, 100%); margin-bottom: 8px;
+    }
+    .hero-pick-card {
+      position: relative;
+      background: linear-gradient(160deg, rgba(20, 29, 52, 0.94) 0%, rgba(9, 14, 28, 0.96) 100%);
+      border: 1px solid rgba(148, 163, 184, 0.28); border-radius: 10px;
+      padding: 7px 9px; text-align: left; color: var(--text); cursor: pointer;
+      display: flex; align-items: center; gap: 9px;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.08);
+      transition: all 0.15s ease;
+    }
+    .hero-portrait {
+      width: 48px; height: 56px; border-radius: 8px; object-fit: cover; object-position: top center;
+      border: 1.5px solid rgba(251, 191, 36, 0.6); flex-shrink: 0; background: #020617;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+    }
+    .hero-pick-card:hover { border-color: var(--gold); transform: translateY(-2px); box-shadow: 0 10px 24px rgba(251,191,36,0.18), inset 0 1px 0 rgba(255,255,255,0.15); }
+    .hero-pick-card h3 { margin: 0 0 2px; font-size: 14px; }
+    .hero-pick-card .role { font-size: 10.5px; font-weight: 700; color: var(--gold); margin-bottom: 3px; }
+    .hero-pick-card .desc {
+      font-size: 10.5px; color: #cbd5e1; margin: 0; line-height: 1.32;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .hero-skill-btn {
+      position: absolute; top: 6px; right: 6px;
+      padding: 3px 7px; border-radius: 6px; font-size: 10px; font-weight: 800;
+      background: rgba(15, 23, 42, 0.92); color: #fde047;
+      border: 1px solid rgba(250, 204, 21, 0.55); cursor: pointer;
+      opacity: 0; transition: opacity 0.14s ease, transform 0.12s ease;
+      z-index: 3;
+    }
+    .hero-pick-card:hover .hero-skill-btn { opacity: 1; }
+    .hero-skill-btn:hover { background: rgba(250, 204, 21, 0.22); transform: scale(1.05); }
+    .hero-hover-detail {
+      width: min(1020px, 100%); min-height: 38px; margin-bottom: 6px; padding: 7px 14px;
+      border-radius: 10px; background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      font-size: 11.5px; color: #e2e8f0; text-align: left;
+    }
+    .hero-skill-modal {
+      position: fixed; inset: 0; z-index: 9800; background: rgba(2, 6, 23, 0.78);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .hero-skill-modal.hidden { display: none; }
+    .hero-skill-modal-card {
+      width: min(760px, 100%); max-height: 88vh; overflow-y: auto;
+      background: linear-gradient(165deg, rgba(15, 23, 42, 0.98), rgba(6, 10, 22, 0.99));
+      border: 1.5px solid rgba(251, 191, 36, 0.55); border-radius: 14px; padding: 16px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85); color: #f8fafc;
+    }
+    .skill-preview-row {
+      display: grid; grid-template-columns: 280px 1fr; gap: 14px; margin-top: 12px;
+    }
+    .skill-modal-item {
+      padding: 8px 10px; border-radius: 9px; margin-bottom: 6px; cursor: pointer;
+      background: rgba(30, 41, 59, 0.55); border: 1px solid rgba(148, 163, 184, 0.22);
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+    .skill-modal-item:hover, .skill-modal-item.active {
+      border-color: #fde047; background: rgba(250, 204, 21, 0.10);
+    }
+    .btn-restart {
+      padding: 10px 24px; border-radius: 999px; border: none; background: var(--gold); color: #020617;
+      font-size: 14px; font-weight: 800; cursor: pointer;
+    }
+    .controls-hint { font-size: 12px; color: var(--muted); }
+    /* Ultimate Cut-in Overlay */
+    #ultCutin {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9500;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      padding-left: 5vw;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+    }
+    #ultCutin.active {
+      opacity: 1;
+    }
+    #ultCutin .cutin-band {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      padding: 14px 36px 14px 18px;
+      background: linear-gradient(90deg, rgba(10, 14, 28, 0.94) 0%, rgba(18, 25, 48, 0.86) 68%, rgba(18, 25, 48, 0) 100%);
+      border-left: 5px solid var(--cutin-color, #fde047);
+      border-top: 1px solid rgba(255, 255, 255, 0.22);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 12px 42px rgba(0, 0, 0, 0.72), 0 0 36px var(--cutin-glow, rgba(253, 224, 71, 0.38));
+      transform: translateX(-80px) skewX(-6deg);
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #ultCutin.active .cutin-band {
+      transform: translateX(0) skewX(-6deg);
+    }
+    #ultCutin .cutin-img {
+      width: 175px;
+      height: 230px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 2px solid var(--cutin-color, #fde047);
+      box-shadow: 0 0 26px var(--cutin-glow, rgba(253, 224, 71, 0.55));
+      transform: skewX(6deg);
+    }
+    #ultCutin .cutin-meta {
+      transform: skewX(6deg);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    #ultCutin .cutin-hero {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: var(--cutin-color, #fde047);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+    }
+    #ultCutin .cutin-skill {
+      font-size: 32px;
+      font-weight: 900;
+      color: #ffffff;
+      text-shadow: 0 3px 16px rgba(0, 0, 0, 0.95), 0 0 18px var(--cutin-glow, rgba(253, 224, 71, 0.65));
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+</head>
+<body>
+  <div class="game-shell">
+    <div id="phaserMount"></div>
+    <canvas id="minimapCanvas" width="164" height="136" title="좌클릭: 위치 확인 · 우클릭: 이동 (Space/C: 영웅 복귀)"></canvas>
+
+    <div class="boss-bar hidden" id="bossBar">
+      <div class="boss-bar-title" id="bossBarTitle">👑 BOSS</div>
+      <div class="bar-track"><div class="bar-fill" id="bossBarFill" style="width:100%;background:#ef4444;"></div></div>
+    </div>
+
+    <div class="scoreboard-card hidden" id="scoreboardCard">
+      <div style="font-weight:800;color:#fde047;margin-bottom:6px;display:flex;justify-content:space-between;">
+        <span>📊 영웅별 딜량 · 킬</span>
+        <span style="color:#94a3b8;font-weight:600;">[Tab]</span>
+      </div>
+      <div id="scoreboardBody"></div>
+    </div>
+
+    <div class="hud-top">
+      <div class="hud-card gate-bar-wrap">
+        <div class="bar-label" style="margin-bottom:2px;">
+          <span>🏰 에젠다르 3성문</span>
+          <span id="gateHpText" style="font-size:11px;">북 1500 · 정 1500 · 남 1500</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-bottom:5px;">
+          <div class="bar-track" style="height:6px;"><div class="bar-fill" id="gateNorthFill" style="width:100%;background:#38bdf8;"></div></div>
+          <div class="bar-track" style="height:6px;"><div class="bar-fill" id="gateCenterFill" style="width:100%;background:#38bdf8;"></div></div>
+          <div class="bar-track" style="height:6px;"><div class="bar-fill" id="gateSouthFill" style="width:100%;background:#38bdf8;"></div></div>
+        </div>
+        <div class="bar-label" style="margin-bottom:2px;">
+          <span style="color:#fde68a;">👑 영주 드리마스</span>
+          <span id="lordHpText" style="color:#fde68a;">2200 / 2200</span>
+        </div>
+        <div class="bar-track" style="height:6px;margin-bottom:4px;">
+          <div class="bar-fill" id="lordHpFill" style="width:100%;background:#fbbf24;"></div>
+        </div>
+        <div id="lordEconText" style="font-size:10px;color:#cbd5e1;display:flex;justify-content:space-between;">
+          <span>군자금 120G · 병종 Lv.1</span>
+          <span>건물 28/28</span>
+        </div>
+      </div>
+
+      <div class="hud-card wave-box">
+        <div class="wave-title" id="waveTitle">PROLOGUE · WAVE 1 · 베르나 선발대</div>
+        <div class="wave-sub" id="waveSub">남은 적: 0</div>
+      </div>
+
+      <div class="hud-card gold-box" style="gap:5px;">
+        <span id="goldText">💰 160</span>
+        <span id="killsText" style="color:#cbd5e1;font-size:12px;">💀 0</span>
+        <button class="mute-btn" id="btnScoreboard" title="점수표 열기/닫기 (Tab)">📊</button>
+        <button class="mute-btn" id="btnShop" title="에젠다르 상점·주점 열기/닫기 (B)" style="border-color:rgba(245,158,11,0.5);color:#fde68a;">🍺</button>
+        <button class="mute-btn" id="btnRecall" title="궁정 마도사 원격 귀환 (H)" style="border-color:rgba(168,85,247,0.55);color:#e9d5ff;">🌀</button>
+        <button class="mute-btn" id="btnSmartCast" title="스킬 시전 방식 (🎯 일반시전 / ⚡ 스마트캐스트)">🎯</button>
+        <button class="mute-btn" id="btnWideView" title="전체화면 몰입 모드 전환">⛶</button>
+        <button class="mute-btn" id="btnSpeed" title="게임 배속">1x</button>
+        <button class="mute-btn" id="btnDevPause" title="[개발자 전용] 일시정지 / 재생" style="border-color:rgba(248,113,113,0.45);color:#fca5a5;">⏸️</button>
+        <button class="mute-btn" id="btnDevRespawn" title="[개발자 전용] 영웅 부활 대기시간 전환 (30s → 5s → 1s)" style="border-color:rgba(251,191,36,0.45);color:#fde047;">⏳30s</button>
+        <button class="mute-btn" id="btnDevSavePanel" title="[개발자 전용] 세이브/로드 · 테스트 패널 (F8 저장 / F9 로드)" style="border-color:rgba(56,189,248,0.5);color:#7dd3fc;">💾</button>
+        <button class="mute-btn" id="btnHudSandbox" title="[개발자 전용] 샌드박스 설정창 열기/닫기 (F10)" style="border-color:rgba(192,132,252,0.55);color:#e9d5ff;">🛠️</button>
+        <button class="mute-btn" id="btnBgm" title="BGM 트랙">🎵</button>
+        <button class="mute-btn" id="btnMute" title="음소거">🔊</button>
+      </div>
+    </div>
+
+    <div class="story-toast" id="storyToast"></div>
+
+    <div class="scoreboard-card hidden" id="devSaveCard" style="top:116px;right:12px;width:260px;z-index:26;border-color:rgba(56,189,248,0.55);">
+      <div style="font-weight:800;color:#7dd3fc;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+        <span>💾 개발자 세이브 · 테스트</span>
+        <span style="color:#94a3b8;font-weight:600;">F8 / F9</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <button class="mute-btn" id="btnDevQuickSave" style="text-align:left;padding:6px 8px;">⚡ 퀵세이브 (F8 · 브라우저 저장)</button>
+        <button class="mute-btn" id="btnDevQuickLoad" style="text-align:left;padding:6px 8px;">⚡ 퀵로드 (F9 · 불러오기)</button>
+        <button class="mute-btn" id="btnDevExportJson" style="text-align:left;padding:6px 8px;">📥 세이브 파일 저장 (.json)</button>
+        <button class="mute-btn" id="btnDevImportJson" style="text-align:left;padding:6px 8px;">📤 세이브 파일 불러오기 (.json)</button>
+        <input type="file" id="devImportFile" accept=".json,application/json" style="display:none;" />
+        <div style="border-top:1px dashed rgba(56,189,248,0.35);margin:2px 0;"></div>
+        <button class="mute-btn" id="btnDevNextWave" style="text-align:left;padding:6px 8px;color:#fde047;">⏭️ 다음 웨이브 스킵 (+1 Wave)</button>
+        <button class="mute-btn" id="btnDevAddGold" style="text-align:left;padding:6px 8px;color:#4ade80;">💰 골드 +1000 G</button>
+        <button class="mute-btn" id="btnToggleSandbox" style="text-align:left;padding:6px 8px;color:#e9d5ff;">🛠️ 샌드박스 콘솔 열기/닫기</button>
+      </div>
+    </div>
+
+    <div class="scoreboard-card hidden" id="sandboxCard" style="top:112px;left:12px;width:292px;max-height:calc(100% - 126px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#a855f7 #0f172a;z-index:27;border-color:rgba(192,132,252,0.65);">
+      <div style="font-weight:800;color:#e9d5ff;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+        <span>🛠️ 개발자 샌드박스</span>
+        <button class="mute-btn" id="btnCloseSandbox" style="padding:2px 6px;">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;font-size:11px;">
+        <div style="color:#94a3b8;font-weight:700;">👤 영웅 교체 · 레벨 · 스탯</div>
+        <div style="display:flex;gap:4px;">
+          <select id="sbHeroSelect" style="flex:1;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:4px;"></select>
+          <button class="mute-btn" id="sbBtnSwapHero">교체</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:5px;background:rgba(15,23,42,0.7);padding:4px 6px;border-radius:6px;border:1px solid #334155;">
+          <button class="mute-btn" id="sbBtnLvMinus" style="padding:2px 6px;">-</button>
+          <input type="range" id="sbLevelRange" min="1" max="50" value="1" style="flex:1;accent-color:#fde047;cursor:pointer;" />
+          <button class="mute-btn" id="sbBtnLvPlus" style="padding:2px 6px;">+</button>
+          <span id="sbLevelVal" style="min-width:36px;text-align:right;font-weight:800;color:#fde047;">Lv.1</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+          <button class="mute-btn" id="sbBtnAtk">ATK +10</button>
+          <button class="mute-btn" id="sbBtnRefresh" style="color:#4ade80;">풀회복/노쿨</button>
+          <button class="mute-btn" id="sbBtnGod" style="color:#fde047;">무적: OFF</button>
+          <button class="mute-btn" id="sbBtnAutoWave" style="color:#7dd3fc;">웨이브: OFF</button>
+        </div>
+        <div style="border-top:1px dashed rgba(192,132,252,0.35);margin:2px 0;"></div>
+        <div style="color:#94a3b8;font-weight:700;">👑 보스 소환 (내 앞에 스폰)</div>
+        <select id="sbBossSelect" style="width:100%;background:#0f172a;color:#fde68a;border:1px solid #334155;border-radius:6px;padding:4px;"></select>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+          <button class="mute-btn" id="sbBtnSpawnBossSolo" style="color:#fca5a5;">보스 단독 소환</button>
+          <button class="mute-btn" id="sbBtnSpawnBossArmy" style="color:#f87171;">보스+군단 소환</button>
+        </div>
+        <div style="border-top:1px dashed rgba(192,132,252,0.35);margin:2px 0;"></div>
+        <div style="color:#fde047;font-weight:700;">⚔️ 보스끼리 맞짱 (보스 난투)</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+          <select id="sbArenaBossA" style="width:100%;background:#0f172a;color:#7dd3fc;border:1px solid #334155;border-radius:6px;padding:3px;font-size:10.5px;"></select>
+          <select id="sbArenaBossB" style="width:100%;background:#0f172a;color:#fca5a5;border:1px solid #334155;border-radius:6px;padding:3px;font-size:10.5px;"></select>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+          <button class="mute-btn" id="sbBtnBossDuel" style="color:#fde047;">⚔️ 1:1 맞짱</button>
+          <button class="mute-btn" id="sbBtnBossDuelArmy" style="color:#fbbf24;">⚔️+🛡️ 군단 맞짱</button>
+          <button class="mute-btn" id="sbBtnBossDuelRand" style="color:#38bdf8;">🎲 랜덤 1:1</button>
+          <button class="mute-btn" id="sbBtnBossRoyale" style="color:#f97316;">🔥 4파전 난투</button>
+        </div>
+        <div style="border-top:1px dashed rgba(192,132,252,0.35);margin:2px 0;"></div>
+        <div style="color:#94a3b8;font-weight:700;">👾 몬스터 · 공성 · 허수아비</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+          <button class="mute-btn" id="sbBtnDummy">🎯 허수아비(5만)</button>
+          <button class="mute-btn" id="sbBtnMobInf">⚔️ 적 보병 ×5</button>
+          <button class="mute-btn" id="sbBtnMobArch">🏹 적 궁수 ×5</button>
+          <button class="mute-btn" id="sbBtnMobCav">🐎 제국 기병 ×5</button>
+          <button class="mute-btn" id="sbBtnRam">🚜 공성추 ×1</button>
+          <button class="mute-btn" id="sbBtnCata">🪨 투석기 ×1</button>
+        </div>
+        <div style="border-top:1px dashed rgba(192,132,252,0.35);margin:2px 0;"></div>
+        <div style="color:#94a3b8;font-weight:700;">🤝 아군 영웅 소환 · 초기화</div>
+        <div style="display:flex;gap:4px;">
+          <select id="sbAllySelect" style="flex:1;background:#0f172a;color:#bae6fd;border:1px solid #334155;border-radius:6px;padding:4px;"></select>
+          <button class="mute-btn" id="sbBtnAddAlly">소환</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+          <button class="mute-btn" id="sbBtnClearEnemies" style="color:#f87171;">🧹 적 전부 제거</button>
+          <button class="mute-btn" id="sbBtnEraseOne" style="color:#fbbf24;">🎯 클릭 제거: OFF</button>
+          <button class="mute-btn" id="sbBtnClearAllies" style="color:#94a3b8;grid-column:span 2;">아군 영웅 비우기</button>
+        </div>
+        <div style="border-top:1px dashed rgba(192,132,252,0.35);margin:2px 0;"></div>
+        <div style="color:#a7f3d0;font-weight:700;">🔊 개발자 보이스 테스트 팩</div>
+        <select id="sbVoiceSelect" style="width:100%;background:#0f172a;color:#a7f3d0;border:1px solid #334155;border-radius:6px;padding:4px;font-size:10.5px;"></select>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+          <button class="mute-btn" id="sbBtnPlayVoice" style="color:#4ade80;">🔊 보이스 재생</button>
+          <button class="mute-btn" id="sbBtnPlayVoiceRand" style="color:#38bdf8;">🎲 랜덤 보이스</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="scoreboard-card hidden" id="shopCard" style="top:116px;right:12px;width:270px;z-index:25;border-color:rgba(245,158,11,0.55);">
+      <div style="font-weight:800;color:#fde047;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+        <span>🍺 에젠다르 상점 · 주점</span>
+        <span style="color:#94a3b8;font-weight:600;">[B]</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <button class="mute-btn" data-shop="basic" style="text-align:left;padding:6px 8px;display:flex;justify-content:space-between;"><span id="shopBasicText">⚔️ 평타 연마 0/5 (평타 +12%)</span><b style="color:#fde047;" id="shopBasicCost">130 G</b></button>
+        <button class="mute-btn" data-shop="skill" style="text-align:left;padding:6px 8px;display:flex;justify-content:space-between;"><span id="shopSkillText">✨ 스킬 각인 0/5 (스킬 +12%)</span><b style="color:#fde047;" id="shopSkillCost">150 G</b></button>
+        <button class="mute-btn" data-shop="mreg" style="text-align:left;padding:6px 8px;display:flex;justify-content:space-between;"><span id="shopManaText">🔮 마력 각인 0/3 (MP젠 +0.6/s)</span><b style="color:#fde047;" id="shopManaCost">130 G</b></button>
+        <button class="mute-btn" data-shop="armor" style="text-align:left;padding:6px 8px;display:flex;justify-content:space-between;"><span id="shopArmorText">🛡️ 수호의 성갑 (90초마다 보호막 120)</span><b style="color:#fde047;" id="shopArmorCost">320 G</b></button>
+        <button class="mute-btn" data-shop="dagger" style="text-align:left;padding:6px 8px;display:flex;justify-content:space-between;"><span id="shopDaggerText">🗡️ 바람의 단검 (이속+12 · 공속+8%)</span><b style="color:#fde047;" id="shopDaggerCost">300 G</b></button>
+        <button class="mute-btn" data-shop="elixir" style="text-align:left;padding:6px 8px;display:flex;justify-content:space-between;"><span id="shopElixirText">🧪 응급 비약 (즉시 HP·MP 50% 회복)</span><b style="color:#4ade80;" id="shopElixirCost">90 G</b></button>
+        <button class="mute-btn" data-shop="gatekit" style="text-align:left;padding:6px 8px;display:flex;justify-content:space-between;"><span id="shopGatekitText">🚩 성문 수리 키트 (전 성문 +220)</span><b style="color:#4ade80;" id="shopGatekitCost">160 G</b></button>
+        <div id="localShopSection" style="border-top:1px dashed rgba(56,189,248,0.45);padding-top:5px;margin-top:2px;"></div>
+        <div style="border-top:1px dashed rgba(245,158,11,0.35);margin:2px 0;"></div>
+        <button class="mute-btn" id="btnBuyRang" style="text-align:left;padding:7px 8px;border-color:rgba(245,158,11,0.5);background:rgba(245,158,11,0.1);display:flex;justify-content:space-between;align-items:center;">
+          <span>🍺 <b style="color:#fde68a;">주점 구석 · 퇴역 용사 랑</b><br><span style="font-size:10px;color:#cbd5e1;" id="rangSubText">건빵 씹는 노병 (건드리지 마시오)</span></span>
+          <b style="color:#fde047;" id="rangCostText">말 걸기</b>
+        </button>
+        <button class="mute-btn" id="btnCallAcademy" style="text-align:left;padding:7px 8px;border-color:rgba(56,189,248,0.45);background:rgba(56,189,248,0.08);display:flex;justify-content:space-between;align-items:center;">
+          <span>🎓 <b style="color:#7dd3fc;">아카데미 말썽꾸러기들</b><br><span style="font-size:10px;color:#cbd5e1;" id="academySubText">전장 구경 온 4속성 마도학도 (75초)</span></span>
+          <b style="color:#7dd3fc;" id="academyCostText">250 G</b>
+        </button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="hud-card hero-stats">
+        <img id="heroPortraitHud" class="hero-hud-portrait" alt="영웅 초상화" />
+        <div style="flex:1;min-width:0;">
+          <div class="bar-label">
+            <span id="heroNameHud">이르펜</span>
+            <span id="heroHpText">420 / 420</span>
+          </div>
+          <div class="bar-track" style="margin-bottom:4px;">
+            <div class="bar-fill" id="heroHpFill" style="width:100%;background:#4ade80;"></div>
+          </div>
+          <div id="heroShieldWrap" class="hidden" style="margin-bottom:5px;">
+            <div class="bar-label" style="font-size:10px;color:#cbd5e1;">
+              <span>쉴드</span>
+              <span id="heroShieldText">0 / 0</span>
+            </div>
+            <div class="bar-track" style="height:6px;background:rgba(15,23,42,0.85);">
+              <div class="bar-fill" id="heroShieldFill" style="width:0%;background:#94a3b8;"></div>
+            </div>
+          </div>
+          <div class="bar-label">
+            <span style="color:#93c5fd;">마나</span>
+            <span id="heroMpText">65 / 65</span>
+          </div>
+          <div class="bar-track" style="margin-bottom:5px;">
+            <div class="bar-fill" id="heroMpFill" style="width:100%;background:#60a5fa;"></div>
+          </div>
+          <div class="bar-label" style="margin-top:2px;">
+            <span style="color:#fde047;">EXP</span>
+            <span id="heroExpText" style="color:#fde68a;font-size:10px;">0 / 220 (0%)</span>
+          </div>
+          <div class="bar-track" style="height:7px;">
+            <div class="bar-fill" id="heroExpFill" style="width:0%;background:linear-gradient(90deg, #f59e0b, #fde047);"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="skill-row" id="skillRow"></div>
+
+      <div class="summon-row" id="summonRow">
+        <button class="action-btn" data-summon="infantry"><span class="key">[1]</span><span class="name">보병</span><span class="cost">30 G</span></button>
+        <button class="action-btn" data-summon="archer"><span class="key">[2]</span><span class="name">궁병</span><span class="cost">40 G</span></button>
+        <button class="action-btn" data-summon="cavalry"><span class="key">[3]</span><span class="name">기마병</span><span class="cost">70 G</span></button>
+        <button class="action-btn" data-summon="priest"><span class="key">[4]</span><span class="name">사제</span><span class="cost">60 G</span></button>
+        <button class="action-btn" id="btnRepair"><span class="key">[F]</span><span class="name">성문 수리</span><span class="cost">50 G</span></button>
+      </div>
+
+      <div class="hud-card hidden" id="kingAutoBox" style="font-size:12px;color:#fde68a;">
+        👑 <b>플레이어블 전용</b> · 영주가 병종 승급·건물 복구·병력 출격 지휘 중
+      </div>
+    </div>
+
+    <div class="ult-status-bar hidden" id="ultStatusBar"></div>
+    <div class="venus-kill-counter hidden" id="venusKillCounter">0</div>
+
+    <div class="hud-card hidden" id="targetInfoCard" style="position:absolute;bottom:86px;right:12px;width:236px;z-index:22;border-color:rgba(248,113,113,0.55);padding:8px 11px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+        <span id="tiName" style="font-size:12px;font-weight:800;color:#fca5a5;">적 유닛</span>
+        <span id="tiTag" style="font-size:10px;background:rgba(239,68,68,0.2);color:#fecaca;padding:1px 6px;border-radius:999px;font-weight:700;">일반</span>
+      </div>
+      <div class="bar-track" style="height:7px;margin-bottom:5px;">
+        <div class="bar-fill" id="tiHpFill" style="width:100%;background:#ef4444;"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:10.5px;color:#e2e8f0;font-weight:700;">
+        <span id="tiHpText">0 / 0</span>
+        <span id="tiStats" style="color:#94a3b8;">⚔️0 · 🥾0</span>
+      </div>
+    </div>
+
+    <div class="overlay" id="startOverlay">
+      <button class="mute-btn" id="btnStartMusic" title="배경음악 켜기/끄기" style="position:absolute;top:14px;right:16px;font-size:16px;padding:6px 11px;z-index:5;">🔊</button>
+      <div class="diff-row" id="langRow" style="margin-bottom:8px;">
+        <button class="diff-btn active" data-lang="ko">🇰🇷 한국어</button>
+        <button class="diff-btn" data-lang="en">🇺🇸 English</button>
+        <button class="diff-btn" data-lang="ja">🇯🇵 日本語</button>
+        <button class="diff-btn" data-lang="zh">🇨🇳 中文</button>
+        <button class="diff-btn" data-lang="es">🇪🇸 Español</button>
+      </div>
+      <h1>에젠다르 성지키기</h1>
+      <p>플레이 방식, 난이도, 영웅을 선택해 에젠다르 성문을 수호하세요.</p>
+      <div class="diff-row">
+        <button class="diff-btn active" data-mode="playable">⚔️ 플레이어블 전용 (영주 자동 지휘)</button>
+        <button class="diff-btn" data-mode="commander">👑 지휘관 겸용 (직접 소환·수리)</button>
+      </div>
+      <div class="diff-row">
+        <button class="diff-btn" data-diff="normal">보통 (x1.15)</button>
+        <button class="diff-btn active" data-diff="hard">어려움 · 추천 (x1.5)</button>
+        <button class="diff-btn" data-diff="hell">지옥 (x2.05)</button>
+        <button class="diff-btn" id="btnTeammateMode">🎲 동료: 랜덤 배정 (기본)</button>
+        <button class="diff-btn hidden" id="btnLaunchCustom" style="border-color:#4ade80;color:#4ade80;">⚔️ 5인 출격하기</button>
+        <button class="diff-btn" id="btnStartSandbox" style="border-color:#c084fc;color:#e9d5ff;">🛠️ 개발자 테스트 맵 (연습·밸런스)</button>
+      </div>
+      <div class="hero-select-grid" id="heroSelectGrid"></div>
+      <div class="hero-hover-detail" id="heroHoverDetail">
+        <span style="color:#94a3b8;">영웅 카드에 마우스를 올리면 세부 정보와 스킬 보기 버튼이 표시됩니다.</span>
+      </div>
+      <div class="controls-hint">이동: 마우스 좌/우클릭 · 방향키 | 회피: Space | 스킬: Q W E R | (지휘관: 1 2 3 4 · F)</div>
+    </div>
+
+    <div class="hero-skill-modal hidden" id="heroSkillModal">
+      <div class="hero-skill-modal-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid rgba(148,163,184,0.22);padding-bottom:10px;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <img id="hsmPortrait" class="hero-portrait" alt="" />
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <h2 id="hsmName" style="margin:0;font-size:18px;"></h2>
+                <span id="hsmRole" style="font-size:11px;color:#fde047;font-weight:700;"></span>
+              </div>
+              <p id="hsmDesc" style="margin:4px 0 0;font-size:12px;color:#cbd5e1;line-height:1.4;"></p>
+            </div>
+          </div>
+          <button id="btnCloseHeroSkillModal" style="background:rgba(30,41,59,0.9);border:1px solid rgba(148,163,184,0.35);color:#f8fafc;border-radius:8px;padding:6px 11px;cursor:pointer;font-weight:800;">✕</button>
+        </div>
+        <div class="skill-preview-row">
+          <div>
+            <canvas id="skillPreviewCanvas" width="280" height="190" style="width:100%;border-radius:10px;border:1px solid rgba(148,163,184,0.3);background:#020617;display:block;"></canvas>
+            <div id="hsmPreviewCaption" style="font-size:11px;color:#93c5fd;margin-top:6px;text-align:center;">스킬을 클릭하면 시연 모션을 확인할 수 있습니다.</div>
+          </div>
+          <div id="hsmSkillList"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="ultCutin" aria-hidden="true">
+      <div class="cutin-band">
+        <img class="cutin-img" id="ultCutinImg" src="" alt="" />
+        <div class="cutin-meta">
+          <div class="cutin-hero" id="ultCutinHero"></div>
+          <div class="cutin-skill" id="ultCutinSkill"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="endOverlay">
+      <h1 id="endTitle">승리!</h1>
+      <p id="endDesc">에젠다르 성을 지켜냈습니다.</p>
+      <button class="btn-restart" id="btnRestart">다시 플레이</button>
+    </div>
+  </div>
+
+  <script src="js/assets_inline.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/data.js"></script>
+  <script src="assets/voices/manifest.js"></script>
+  <script src="assets/sprites/sheets/manifest.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
